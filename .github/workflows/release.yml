@@ -1,0 +1,67 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lua 5.4 syntax
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.4 >/dev/null
+          luac5.4 -p plugin/main.lua
+      - name: Manifest and package
+        run: |
+          python build.py
+          python -m zipfile -l dist/jarvis-plugin.zip
+          git diff --exit-code -- plugin/plugin.json
+      - name: Version matches tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(python -c "import json; print(json.load(open('plugin/plugin.json', encoding='utf-8'))['version'])")
+          test "v$version" = "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-plugin
+          path: |
+            dist/jarvis-plugin.zip
+            dist/SHA256SUMS
+
+  release:
+    needs: check
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build package
+        run: python build.py
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/jarvis-plugin.zip dist/SHA256SUMS --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              dist/jarvis-plugin.zip dist/SHA256SUMS \
+              --title "AI API Bridge $GITHUB_REF_NAME" \
+              --generate-notes
+          fi

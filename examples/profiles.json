@@ -1,0 +1,8 @@
+[
+ {"name":"Striver Claude","preset":"anthropic","url":"https://strivershop.ru/claude","model":"claude-haiku-5-5","auth":"auto","max_tokens":2048,"params":"{\"output_config\":{\"effort\":\"low\"}}"},
+ {"name":"Striver GPT","preset":"openai","url":"https://strivershop.ru/claude/v1","model":"gpt-6-luna","auth":"auto","params":"{\"reasoning_effort\":\"low\"}"},
+ {"name":"Striver DeepSeek","preset":"openai","url":"https://strivershop.ru/claude/v1","model":"deepseek-v4.1-flash","auth":"auto"},
+ {"name":"OpenRouter","preset":"openai","url":"https://openrouter.ai/api/v1","model":"deepseek/deepseek-chat-v3-0324","headers":"X-Title: YaJarvis"},
+ {"name":"Ollama дома","preset":"ollama","url":"http://192.168.1.20:11434","model":"qwen3:8b","auth":"auto"},
+ {"name":"Свой API","preset":"custom","url":"https://api.example.com/v1/generate","auth":"header","auth_name":"X-Token","template":"{\"input\":\"{{prompt}}\",\"instructions\":\"{{system}}\",\"history\":\"{{dialog}}\"}","response_path":"data.items.0.answer","error_path":"status.description","method":"POST"}
+]
