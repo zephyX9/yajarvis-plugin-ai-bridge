@@ -3,7 +3,7 @@
 [![Последний релиз](https://img.shields.io/github/v/release/fixar1/yajarvis-plugin-ai-bridge)](https://github.com/fixar1/yajarvis-plugin-ai-bridge/releases/latest)
 [![Лицензия: MIT](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-blue.svg)](LICENSE)
 
-Lua-плагин: свои подключения к AI API в качестве текстовой модели ассистента. Ядро YaJarvis не меняется.
+Lua-плагин для [YaJarvis](https://github.com/newfpv/YaJarvis): свои подключения к AI API в качестве текстовой модели ассистента. Ядро YaJarvis не меняется.
 Проверено на исходниках ветки `main`, ядро 0.11.9. Требуется 0.11.9 или новее.
 
 Плагин входит в каталог сообщества YaJarvis: репозиторий помечен темой `yajarvis-plugin`, а архив для установки и `SHA256SUMS` публикуются в [GitHub Releases](https://github.com/fixar1/yajarvis-plugin-ai-bridge/releases/latest).
@@ -171,7 +171,7 @@ HTTP без шифрования разрешён только в домашне
 
 ## О YaJarvis
 
-[YaJarvis](https://github.com/newfpv/YaJarvis) — открытый голосовой ассистент для умного дома. Плагин использует его Lua-API и не требует изменений ядра. Документация для разработчиков плагинов: [docs.neewfpv.com/yajarvis](https://docs.neewfpv.com/yajarvis/dev/contributing/).
+[YaJarvis](https://github.com/newfpv/YaJarvis) — открытый голосовой ассистент для умного дома от [newfpv](https://github.com/newfpv). Плагин использует его Lua-API и не требует изменений ядра. Документация для разработчиков плагинов: [docs.neewfpv.com/yajarvis](https://docs.neewfpv.com/yajarvis/dev/contributing/).
 
 AI API Bridge — неофициальный плагин сообщества, не входящий в поставку ядра.
 
