@@ -185,7 +185,7 @@ async fn install_and_consent() {
     println!("CONSENT {shown}");
     let manifest: Manifest = serde_json::from_slice(&crate::plugins::install::unpack(&raw).unwrap().0["plugin.json"]).unwrap();
     manifest.validate().unwrap();
-    for url in ["https://strivershop.ru", "https://api.openai.com", "https://api.anthropic.com", "https://openrouter.ai",
+    for url in ["https://api.mistral.ai", "https://api.openai.com", "https://api.anthropic.com", "https://openrouter.ai",
                 "https://generativelanguage.googleapis.com", "https://api.deepseek.com", "http://192.168.1.5:11434", "https://xn--80aaa.xn--p1ai"] {
         let u = reqwest::Url::parse(url).unwrap();
         assert!(permitted_host(u.host_str().unwrap(), &u.origin().ascii_serialization(), &manifest.network_allow), "{url}");

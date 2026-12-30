@@ -2,7 +2,7 @@
 """Сборка AI API Bridge: пересобирает plugin.json, упаковывает jarvis-plugin.zip и SHA256SUMS.
 
     python build.py                                       # универсальная сборка
-    python build.py --hosts strivershop.ru openrouter.ai  # только перечисленные адреса (плюс домашняя сеть)
+    python build.py --hosts api.anthropic.com api.openai.com generativelanguage.googleapis.com openrouter.ai  # только перечисленные адреса (плюс домашняя сеть)
 
 Аргументы передаются в gen_manifest.py.
 """

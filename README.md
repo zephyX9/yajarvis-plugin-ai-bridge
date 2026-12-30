@@ -49,22 +49,34 @@ Lua-плагин: свои подключения к AI API в качестве 
 Готовые записи лежат в `examples/profiles.json`. «Импорт JSON» **заменяет** весь список подключений.
 После импорта нажмите «Сохранить» и задайте ключи.
 
-### StriverShop
+### Anthropic Claude, OpenAI и Google Gemini
 
-| | Claude | GPT, DeepSeek и другие |
-|---|---|---|
-| Формат | Anthropic Messages | OpenAI Chat Completions |
-| URL | `https://strivershop.ru/claude` | `https://strivershop.ru/claude/v1` |
-| Модель | `claude-haiku-5-5` | `gpt-6-luna`, `deepseek-v4.1-flash` |
-| Параметры | `{"output_config":{"effort":"low"}}` | `{"reasoning_effort":"low"}` (для GPT) |
+Популярные сервисы можно подключить напрямую, без посредников. Ключи берутся в личных кабинетах этих сервисов.
 
-По документации сервиса:
+| Сервис | Формат | URL | Модель | Параметры |
+|---|---|---|---|---|
+| Anthropic Claude | Anthropic Messages | `https://api.anthropic.com` | `claude-haiku-5-5` | «Макс. токенов» 2048; `{"output_config":{"effort":"low"}}` |
+| OpenAI | OpenAI Chat Completions | `https://api.openai.com/v1` | `gpt-6-luna` | `{"reasoning_effort":"none"}` |
+| Google Gemini | Google Gemini | `https://generativelanguage.googleapis.com` | `gemini-helium` | — |
 
-- Неизвестное имя модели не вызывает ошибку, а **молча заменяется другой моделью**. Проверка подключения опечатку не поймает, поэтому копируйте названия точно.
-- Для Claude ставьте «Макс. токенов» не меньше 1024.
-- Лимиты: 60 запросов в минуту и 6 одновременных на ключ.
+- **Claude Haiku 5.5** — быстрая и недорогая модель Anthropic для голосовых ответов. Ставьте «Макс. токенов» не меньше 1024; `effort: low` уменьшает задержку.
+- **GPT-6 Luna** — быстрая модель OpenAI для повседневных задач и больших объёмов. В Chat Completions вызов инструментов работает при `reasoning_effort: none`. Для сложных задач можно взять `gpt-6.2-sol` и формат OpenAI Responses.
+- **Gemini Helium** — рекомендуемая стартовая модель Google для повседневных задач; для более сложных рассуждений есть `gemini-4-carbon` и `gemini-4-neon`.
 
 Для голоса берите быстрые модели и низкий уровень размышлений, иначе можно не уложиться в 18 секунд.
+
+### OpenRouter
+
+[OpenRouter](https://openrouter.ai) — агрегатор: один ключ и один OpenAI-совместимый API для моделей разных провайдеров.
+
+| | |
+|---|---|
+| Формат | OpenAI Chat Completions |
+| URL | `https://openrouter.ai/api/v1` |
+| Модель | `deepseek/deepseek-v4.1-flash` (или любая из каталога OpenRouter, например `anthropic/claude-haiku-5.5`, `openai/gpt-6-luna`) |
+| Заголовки | `X-Title: YaJarvis` |
+
+Идентификатор модели на OpenRouter состоит из провайдера и названия через `/`; копируйте его из каталога OpenRouter.
 
 ### Нестандартный API
 
@@ -94,11 +106,11 @@ YaJarvis пускает Lua-плагин только по списку из `pl
 
 Сузить список до своих сервисов (нужен только Python 3.10+), затем установить новый архив:
 
-    python build.py --hosts strivershop.ru openrouter.ai
+    python build.py --hosts api.anthropic.com api.openai.com generativelanguage.googleapis.com openrouter.ai
 
 или на Linux/macOS/Git Bash:
 
-    ./build.sh --hosts strivershop.ru openrouter.ai
+    ./build.sh --hosts api.anthropic.com api.openai.com generativelanguage.googleapis.com openrouter.ai
 
 HTTP без шифрования разрешён только в домашней сети, если не включить это для подключения вручную.
 
@@ -120,7 +132,7 @@ HTTP без шифрования разрешён только в домашне
 - Не поддерживаются подпись запросов (HMAC, AWS), обновление OAuth-токенов, клиентские сертификаты, WebSocket, асинхронные API с опросом результата.
 - Ключ вводится кнопкой (не длиннее 1024 байт). До 30 подключений. Ответ обрезается примерно на 30 000 байт.
 - Служебные данные размышлений между вызовами инструментов живут в памяти и пропадают при перезапуске.
-- **Не проверено на реальной колонке и с настоящими сервисами**, включая StriverShop: тесты идут на локальных имитаторах их форматов.
+- **Не проверено на реальной колонке и с настоящими сервисами** (Anthropic, OpenAI, Google Gemini, OpenRouter и др.): тесты идут на локальных имитаторах их форматов.
 
 ## Сборка и тесты
 
@@ -136,8 +148,8 @@ HTTP без шифрования разрешён только в домашне
 Нужен Python 3.10 или новее.
 
     python build.py                                  # универсальная сборка
-    python build.py --hosts strivershop.ru openrouter.ai
-    ./build.sh --hosts strivershop.ru openrouter.ai  # Linux/macOS/Git Bash
+    python build.py --hosts api.anthropic.com api.openai.com generativelanguage.googleapis.com openrouter.ai
+    ./build.sh --hosts api.anthropic.com api.openai.com generativelanguage.googleapis.com openrouter.ai  # Linux/macOS/Git Bash
     .\build.ps1                                      # Windows PowerShell
 
 `build.py` пересобирает `plugin/plugin.json` из `gen_manifest.py` и кладёт в `dist/` архив `jarvis-plugin.zip` (`plugin.json` и `main.lua` в корне) и файл `SHA256SUMS` для проверки целостности при установке и автообновлении.
@@ -156,6 +168,12 @@ HTTP без шифрования разрешён только в домашне
     BRIDGE_ZIP=/путь/jarvis-plugin.zip BRIDGE_EXAMPLES=/путь/examples/profiles.json cargo test -p jarvis --bins bridge_tests
 
 Результаты — в `TESTS.md`.
+
+## О YaJarvis
+
+[YaJarvis](https://github.com/newfpv/YaJarvis) — открытый голосовой ассистент для умного дома. Плагин использует его Lua-API и не требует изменений ядра. Документация для разработчиков плагинов: [docs.neewfpv.com/yajarvis](https://docs.neewfpv.com/yajarvis/dev/contributing/).
+
+AI API Bridge — неофициальный плагин сообщества, не входящий в поставку ядра.
 
 ## Лицензия
 
