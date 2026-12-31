@@ -1,7 +1,7 @@
 {
  "id": "ai-bridge",
  "name": "AI API Bridge",
- "version": "1.0.0",
+ "version": "1.1.0",
  "author": "fixar1",
  "homepage": "https://github.com/fixar1/yajarvis-plugin-ai-bridge",
  "description": "Свои подключения к любым AI API: OpenAI, Anthropic, Gemini, Ollama и нестандартные посредники",
@@ -11,10 +11,12 @@
  "min_core": "0.11.9",
  "category": "assistant",
  "types": [
-  "llm"
+  "llm",
+  "stt"
  ],
  "provides": [
-  "llm"
+  "llm",
+  "stt"
  ],
  "live_page": true,
  "icon": "link",
@@ -181,6 +183,7 @@
       "anthropic",
       "gemini",
       "ollama",
+      "transcription",
       "custom"
      ],
      "option_labels": {
@@ -189,6 +192,7 @@
       "anthropic": "Anthropic Messages",
       "gemini": "Google Gemini",
       "ollama": "Ollama",
+      "transcription": "OpenAI Audio Transcriptions",
       "custom": "Свой формат"
      },
      "section": "Основное"

@@ -1,9 +1,9 @@
-# AI API Bridge для YaJarvis 1.0.0
+# AI API Bridge для YaJarvis 1.1.0
 
 [![Последний релиз](https://img.shields.io/github/v/release/fixar1/yajarvis-plugin-ai-bridge)](https://github.com/fixar1/yajarvis-plugin-ai-bridge/releases/latest)
 [![Лицензия: MIT](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-blue.svg)](LICENSE)
 
-Lua-плагин для [YaJarvis](https://github.com/newfpv/YaJarvis): свои подключения к AI API в качестве текстовой модели ассистента. Ядро YaJarvis не меняется.
+Lua-плагин для [YaJarvis](https://github.com/newfpv/YaJarvis): свои подключения к AI API для текстовой модели (LLM) и распознавания речи (STT). Ядро YaJarvis не меняется.
 Проверено на исходниках ветки `main`, ядро 0.11.9. Требуется 0.11.9 или новее.
 
 Плагин входит в каталог сообщества YaJarvis: репозиторий помечен темой `yajarvis-plugin`, а архив для установки и `SHA256SUMS` публикуются в [GitHub Releases](https://github.com/fixar1/yajarvis-plugin-ai-bridge/releases/latest).
@@ -21,7 +21,7 @@ Lua-плагин для [YaJarvis](https://github.com/newfpv/YaJarvis): свои
 4. «Задать API-ключ» → вставьте ключ.
 5. «Проверить подключение».
 6. Профиль ассистента: режим **«Свой пайплайн (STT → LLM → TTS)»** → «Текстовая модель (LLM)» → **AI API Bridge**.
-   Распознавание речи (STT) и озвучка (TTS) настраиваются там же отдельно: плагин отвечает только за текстовую модель.
+   Распознавание речи (STT) и озвучка (TTS) настраиваются там же отдельно: для STT можно выбрать AI API Bridge после добавления подключения Audio Transcriptions.
 
 Ключи не входят в экспорт JSON. После переименования подключения или смены домена ключ нужно ввести заново.
 Это сделано специально, чтобы ключ не ушёл на другой адрес.
@@ -37,6 +37,7 @@ Lua-плагин для [YaJarvis](https://github.com/newfpv/YaJarvis): свои
 | Формат | Что добавляется к URL | Ключ в режиме «Автоматически» |
 |---|---|---|
 | OpenAI Chat Completions | `/chat/completions` (`/v1/…`, если в URL нет пути) | `Authorization: Bearer` |
+| OpenAI Audio Transcriptions | `/audio/transcriptions` (`/v1/…`, если в URL нет пути) | `Authorization: Bearer` |
 | OpenAI Responses | `/responses` | `Authorization: Bearer` |
 | Anthropic Messages | `/v1/messages` | `x-api-key` |
 | Google Gemini | `/v1beta/models/МОДЕЛЬ:generateContent` | `x-goog-api-key` |
@@ -45,6 +46,15 @@ Lua-плагин для [YaJarvis](https://github.com/newfpv/YaJarvis): свои
 
 Другие способы авторизации: `api-key`, свой заголовок, параметр в URL, без ключа.
 Ключ можно подставить в дополнительный заголовок через `{{key}}`. Не вписывайте сам ключ в заголовки или URL: эти поля хранятся открыто.
+
+## Распознавание речи
+
+1. Добавьте отдельное подключение с форматом **OpenAI Audio Transcriptions**.
+2. Укажите базовый URL сервиса, модель (например, `gpt-4o-transcribe`) и сохраните настройки.
+3. Задайте API-ключ кнопкой «Задать API-ключ». Для EasyCodeAPI базовый URL — `https://easycodeapi.ru/v1`.
+4. В профиле ассистента выберите «Свой пайплайн (STT → LLM → TTS)» и укажите AI API Bridge в поле распознавания речи. Для LLM оставьте текстовое подключение.
+
+Плагин отправляет WAV как `file` в multipart-запросе и читает поле `text` из JSON-ответа. Если подключений STT несколько, используйте имя подключения или `Имя/модель` в поле модели. Проверка подключения отправляет короткий WAV с тишиной.
 
 ## Примеры
 

@@ -23,6 +23,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq lua5.4 >/dev/null
           luac5.4 -p plugin/main.lua
+          lua5.4 tests/transcription_test.lua
       - name: Manifest and package
         run: |
           python build.py
@@ -60,8 +61,9 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/jarvis-plugin.zip dist/SHA256SUMS --clobber
           else
+            awk '/^## / { if (found) exit; found=1; next } found { print }' CHANGELOG.md > release-notes.txt
             gh release create "$GITHUB_REF_NAME" \
               dist/jarvis-plugin.zip dist/SHA256SUMS \
               --title "AI API Bridge $GITHUB_REF_NAME" \
-              --generate-notes
+              --notes-file release-notes.txt
           fi

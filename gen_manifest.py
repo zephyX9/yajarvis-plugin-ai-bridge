@@ -2,7 +2,7 @@
 """Пишет plugin.json. Без аргументов — универсальная сборка; --hosts a.com b.org — только эти адреса."""
 import json, sys, pathlib
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 AUTHOR = "fixar1"
 HOMEPAGE = "https://github.com/fixar1/yajarvis-plugin-ai-bridge"
 
@@ -21,10 +21,10 @@ def manifest(hosts=None):
     fields = [
         f("name", "Название", hint="Обязательно и без повторов: к нему привязан ключ", **basic),
         f("preset", "Формат API", "select", default="openai",
-          options=["openai", "responses", "anthropic", "gemini", "ollama", "custom"],
+          options=["openai", "responses", "anthropic", "gemini", "ollama", "transcription", "custom"],
           option_labels={"openai": "OpenAI Chat Completions", "responses": "OpenAI Responses",
                          "anthropic": "Anthropic Messages", "gemini": "Google Gemini",
-                         "ollama": "Ollama", "custom": "Свой формат"}, **basic),
+                         "ollama": "Ollama", "transcription": "OpenAI Audio Transcriptions", "custom": "Свой формат"}, **basic),
         f("url", "API URL", hint="Базовый адрес из документации сервиса; для своего формата — полный", **basic),
         f("model", "Модель", **basic),
         f("auth", "Авторизация", "select", default="auto",
@@ -53,7 +53,7 @@ def manifest(hosts=None):
         "id": "ai-bridge", "name": "AI API Bridge", "version": VERSION, "author": AUTHOR, "homepage": HOMEPAGE,
         "description": "Свои подключения к любым AI API: OpenAI, Anthropic, Gemini, Ollama и нестандартные посредники",
         "kind": "lua", "main": "main.lua", "api": 1, "min_core": "0.11.9", "category": "assistant",
-        "types": ["llm"], "provides": ["llm"], "live_page": True, "icon": "link",
+        "types": ["llm", "stt"], "provides": ["llm", "stt"], "live_page": True, "icon": "link",
         "permissions": ["network", "storage"], "network_allow": allow,
         "actions": [{"id": "check", "label": "Проверить подключение"}, {"id": "set-key", "label": "Задать API-ключ"},
                     {"id": "del-key", "label": "Удалить ключ"}],

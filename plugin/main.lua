@@ -131,6 +131,11 @@ end
 local function endpoint(u, preset, model)
   local path = u.path
   if preset == "custom" then return path ~= "" and path or "/" end
+  if preset == "transcription" then
+    if ends_with(path, "/audio/transcriptions") then return path end
+    if path == "" then path = "/v1" end
+    return path .. "/audio/transcriptions"
+  end
   if preset == "openai" or preset == "responses" then
     local suffix = preset == "openai" and "/chat/completions" or "/responses"
     if ends_with(path, suffix) then return path end
@@ -827,10 +832,44 @@ local function exchange(ctx, messages, tools)
   return clip(text, MAX_ANSWER), calls
 end
 
+-- STT получает WAV от ядра и передаёт его отдельной частью multipart.
+local function transcribe_audio(ctx, audio_b64, language)
+  if str(audio_b64) == "" then fail("Нет аудиозаписи для распознавания") end
+  local headers = {}
+  for name, value in pairs(ctx.headers) do
+    -- Boundary формирует HTTP-клиент.
+    if name:lower() ~= "content-type" then headers[name] = value end
+  end
+  local parts = {
+    { name = "model", value = ctx.model },
+    { name = "file", filename = "audio.wav", content_type = "audio/wav", data_base64 = audio_b64 },
+  }
+  if trim(language) ~= "" then parts[#parts + 1] = { name = "language", value = trim(language) } end
+  if ctx.params then
+    for name, value in pairs(ctx.params) do
+      if name ~= "model" and name ~= "file" and name ~= "language"
+        and (type(value) == "string" or type(value) == "number" or type(value) == "boolean") then
+        parts[#parts + 1] = { name = name, value = tostring(value) }
+      end
+    end
+  end
+  local url = build_url(ctx.u, endpoint(ctx.u, ctx.preset, ctx.model), ctx.query)
+  local response = request(ctx, url, { method = "POST", headers = headers, multipart = parts, timeout_ms = ctx.timeout })
+  local ok, data = pcall(json.decode, str(response.body))
+  if not ok then data = nil end
+  if not response.ok then fail(http_error(response, data, ctx)) end
+  local message = server_message(data, ctx)
+  if message then fail("Ошибка API: " .. clip(scrub(message, ctx.key), 200)) end
+  if type(data) ~= "table" or type(data.text) ~= "string" then
+    fail("Неправильный формат ответа: ожидался JSON с полем text")
+  end
+  return data.text
+end
+
 ---------------------------------------------------------------- проверка подключения
 
 local function list_models(ctx)
-  if ctx.preset == "custom" then return nil end
+  if ctx.preset == "custom" or ctx.preset == "transcription" then return nil end
   local ok, result = pcall(function()
     local response = request(ctx, build_url(ctx.u, models_url(ctx.u, ctx.preset), ctx.query),
       { headers = ctx.headers, timeout_ms = 3000 })
@@ -857,7 +896,13 @@ local function check(name)
   local ok, ctx = pcall(context, p)
   if not ok then return "❌ " .. problem(ctx) end
   ctx.timeout = math.min(ctx.timeout, 14000)
-  local good, answer = pcall(exchange, ctx, { { role = "user", content = "Ответь одним словом: готов" } }, {})
+  local good, answer
+  if ctx.preset == "transcription" then
+    -- Короткий WAV с тишиной проверяет формат запроса и ответа.
+    good, answer = pcall(transcribe_audio, ctx, "UklGRqQMAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YYAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==", "")
+  else
+    good, answer = pcall(exchange, ctx, { { role = "user", content = "Ответь одним словом: готов" } }, {})
+  end
   if good then
     return clip("✅ «" .. p.name .. "»: подключение работает, модель " .. (ctx.model ~= "" and ctx.model or "по умолчанию")
       .. " отвечает: " .. clip(answer, 120), 480)
@@ -985,10 +1030,33 @@ return {
     return { fields = { active = { options = options } } }
   end,
 
+  transcribe = function(req)
+    local ok, result = pcall(function()
+      local selected, model
+      local requested = trim(req.model)
+      for _, p in ipairs(profiles()) do
+        if p.preset == "transcription" and not p.duplicate then
+          if not selected then selected = p end
+          if requested == p.name then selected, model = p, nil; break end
+          local prefix = p.name .. "/"
+          if requested:sub(1, #prefix) == prefix then selected, model = p, requested:sub(#prefix + 1); break end
+          if requested ~= "" and requested == trim(p.model) then selected, model = p, requested; break end
+        end
+      end
+      if not selected then fail("Добавьте подключение с форматом OpenAI Audio Transcriptions") end
+      if requested ~= "" and not model and requested ~= selected.name then model = requested end
+      local ctx = context(selected, model)
+      return { text = transcribe_audio(ctx, req.audio_b64, req.language) }
+    end)
+    if ok then return result end
+    error(problem(result), 0)
+  end,
+
   chat = function(req)
     local ok, result = pcall(function()
       local p, model = select_profile(req.model)
       local ctx = context(p, model)
+      if ctx.preset == "transcription" then fail("Для LLM выберите текстовое подключение") end
       local tools = {}
       if p.tools ~= false and ctx.preset ~= "custom" then tools = tbl(req.tools) end
       local text, calls = exchange(ctx, req.messages, tools)
